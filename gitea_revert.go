@@ -227,7 +227,7 @@ func (client *Gitea) createInverseBranch(ctx context.Context, repoURL *url.URL, 
 	if err != nil {
 		return 0, err
 	}
-	defer response.Body.Close()
+	defer closeResponseBody(response)
 	return response.StatusCode, nil
 }
 
@@ -238,7 +238,7 @@ func (client *Gitea) createInversePull(ctx context.Context, repoURL *url.URL, to
 	if err != nil {
 		return 0, err
 	}
-	defer response.Body.Close()
+	defer closeResponseBody(response)
 	if response.StatusCode == http.StatusUnauthorized {
 		return response.StatusCode, ErrUnauthorized
 	}

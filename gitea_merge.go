@@ -91,7 +91,7 @@ func (client *Gitea) mergeMemberPull(ctx context.Context, pullURL *url.URL, head
 	if err != nil {
 		return 0, err
 	}
-	defer response.Body.Close()
+	defer closeResponseBody(response)
 	return response.StatusCode, nil
 }
 

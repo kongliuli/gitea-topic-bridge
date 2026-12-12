@@ -2,6 +2,7 @@ package bridge
 
 import (
 	"context"
+	"errors"
 	"time"
 )
 
@@ -14,6 +15,9 @@ type RevertState struct {
 }
 
 func (store *TopicStore) saveRevert(ctx context.Context, member TopicMember, next *RevertState) (bool, error) {
+	if member.Merge == nil || next == nil {
+		return false, errors.New("revert state requires a merged member")
+	}
 	persist, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 	defer cancel()
 	tx, err := store.db.BeginTx(persist, nil)
@@ -21,13 +25,17 @@ func (store *TopicStore) saveRevert(ctx context.Context, member TopicMember, nex
 		return false, err
 	}
 	defer tx.Rollback()
+	previous := int64(0)
+	if member.Revert != nil {
+		previous = member.Revert.revision
+	}
 	result, err := tx.ExecContext(persist, `
 INSERT INTO pull_reverts(repo_id, original_pull, merge_sha, branch, revision, state, pull_number, inverse_sha)
 VALUES(?, ?, ?, ?, ?+1, ?, ?, ?)
 ON CONFLICT(repo_id, original_pull, merge_sha) DO UPDATE SET revision=excluded.revision,
     state=excluded.state, pull_number=excluded.pull_number, inverse_sha=excluded.inverse_sha
 WHERE pull_reverts.revision=? AND pull_reverts.state NOT IN ('opened','manual')`,
-		member.RepositoryID, member.PullNumber, member.Merge.MergeSHA, next.Branch, next.revision, next.State, next.PullNumber, next.InverseSHA, next.revision)
+		member.RepositoryID, member.PullNumber, member.Merge.MergeSHA, next.Branch, previous, next.State, next.PullNumber, next.InverseSHA, previous)
 	if err != nil {
 		return false, err
 	}
@@ -43,6 +51,6 @@ WHERE id IN (SELECT topic_id FROM topic_members WHERE repo_id=? AND pull_number=
 	if err := tx.Commit(); err != nil {
 		return false, err
 	}
-	next.revision++
+	next.revision = previous + 1
 	return true, nil
 }

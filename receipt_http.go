@@ -315,10 +315,9 @@ func (server *Server) snapshotAndSaveReceipt(ctx context.Context, client *Gitea,
 	if len(raw) > 16<<20 {
 		return nil, errors.New("receipt exceeds 16 MiB")
 	}
-	removeStaging = false
 	err = server.config.TopicStore.insertReceipt(ctx, doc, key, hash, raw, server.receipts.anchor != nil)
-	if errors.Is(err, errIdempotencyConflict) || errors.Is(err, errReceiptSuperseded) {
-		removeStaging = true
+	if err == nil {
+		removeStaging = false
 	}
 	return raw, err
 }

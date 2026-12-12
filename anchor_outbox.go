@@ -147,14 +147,14 @@ RETURNING receipt_id,attempts`, lease, now.Add(time.Minute).UnixNano(), now.Unix
 		return false, err
 	}
 	raw, err := worker.store.receiptByID(ctx, id)
-	if err != nil {
-		return true, err
-	}
-	envelope, doc, err := readVerifiedReceipt(raw, worker.issuer)
 	var proof []byte
-	failure := "snapshot_invalid"
-	if err == nil && doc.ID == id {
-		proof, failure = worker.client.append(ctx, anchorStatement{id, envelope.Digest, envelope.KeyID})
+	failure := "receipt_unavailable"
+	if err == nil {
+		envelope, doc, verifyErr := readVerifiedReceipt(raw, worker.issuer)
+		failure = "snapshot_invalid"
+		if verifyErr == nil && doc.ID == id {
+			proof, failure = worker.client.append(ctx, anchorStatement{id, envelope.Digest, envelope.KeyID})
+		}
 	}
 	persist, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()

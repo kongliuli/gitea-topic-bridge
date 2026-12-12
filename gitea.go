@@ -59,6 +59,17 @@ func newUpstreamClient() *http.Client {
 	}
 }
 
+// closeResponseBody gives the transport a chance to reuse a connection while
+// keeping error responses bounded. Callers that need the body must read it
+// themselves before closing it.
+func closeResponseBody(response *http.Response) {
+	if response == nil || response.Body == nil {
+		return
+	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 64<<10))
+	_ = response.Body.Close()
+}
+
 type GiteaUser struct {
 	ID    int64
 	Login string
