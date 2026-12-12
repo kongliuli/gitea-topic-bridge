@@ -84,8 +84,9 @@ func (hook *Webhook) receive(writer http.ResponseWriter, request *http.Request) 
 		http.NotFound(writer, request)
 		return
 	}
+	contentTypes := request.Header.Values("Content-Type")
 	media, _, err := mime.ParseMediaType(request.Header.Get("Content-Type"))
-	if err != nil || media != "application/json" || request.Header.Get("Content-Encoding") != "" {
+	if err != nil || len(contentTypes) != 1 || media != "application/json" || len(request.Header.Values("Content-Encoding")) != 0 {
 		responseProblem(writer, http.StatusUnsupportedMediaType, "json_required")
 		return
 	}
@@ -106,8 +107,10 @@ func (hook *Webhook) receive(writer http.ResponseWriter, request *http.Request) 
 		responseProblem(writer, http.StatusUnauthorized, "invalid_webhook_signature")
 		return
 	}
+	deliveryHeaders := request.Header.Values("X-Gitea-Delivery")
+	eventHeaders := request.Header.Values("X-Gitea-Event")
 	job := webhookJob{Delivery: strings.ToLower(request.Header.Get("X-Gitea-Delivery")), Kind: request.Header.Get("X-Gitea-Event")}
-	if !deliveryPattern.MatchString(job.Delivery) || len(request.Header.Values("X-Gitea-Delivery")) != 1 || len(request.Header.Values("X-Gitea-Event")) != 1 {
+	if !deliveryPattern.MatchString(job.Delivery) || len(deliveryHeaders) != 1 || len(eventHeaders) != 1 {
 		responseProblem(writer, http.StatusBadRequest, "invalid_webhook_headers")
 		return
 	}
